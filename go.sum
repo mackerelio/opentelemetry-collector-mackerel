@@ -882,8 +882,8 @@ go.opentelemetry.io/build-tools v0.31.0 h1:kv+oGIfTIh8dNwxCkgb5fcVzKtNyQZWG6JRmd
 go.opentelemetry.io/build-tools v0.31.0/go.mod h1:ryPDuKcDi5m/a1BWYStrxL26SkeAq8m3d56j3ObYe1s=
 go.opentelemetry.io/build-tools/multimod v0.31.0 h1:eA/XcYZEuaRaBiD2X/Ghdj6Dze4yNA2Y2DPebj9OTRQ=
 go.opentelemetry.io/build-tools/multimod v0.31.0/go.mod h1:pJAWA3Y2FyHm0R0CzTr6sFALmqHL4kVOdSZktUUJZ7c=
-go.opentelemetry.io/collector/cmd/builder v0.165.0 h1:UKsS/BX+7hEP1MwjHYTPB8yB7z0LSVAC5BTlrSKgpY0=
-go.opentelemetry.io/collector/cmd/builder v0.165.0/go.mod h1:6InvBAKSGzyIfFzNca4NqL1VMdXUkEZYtzI74wrYCI4=
+go.opentelemetry.io/collector/cmd/builder v0.166.0 h1:cjfcCoeF0qcYRW2b5/cfVQsTGZUXjfUgSyodHiUVEsQ=
+go.opentelemetry.io/collector/cmd/builder v0.166.0/go.mod h1:CnAWiy8Ci+3WY7QKQb0tTsn/EoDjjy0323PSU9ytU+Q=
 go.opentelemetry.io/contrib/bridges/prometheus v0.67.0 h1:dkBzNEAIKADEaFnuESzcXvpd09vxvDZsOjx11gjUqLk=
 go.opentelemetry.io/contrib/bridges/prometheus v0.67.0/go.mod h1:Z5RIwRkZgauOIfnG5IpidvLpERjhTninpP1dTG2jTl4=
 go.opentelemetry.io/contrib/detectors/gcp v1.46.0 h1:PI8dGkqDaQkwJ8kOopqMhDTbrnK3UIeG/RCHH4HErbo=
