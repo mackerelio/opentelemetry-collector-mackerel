@@ -1,5 +1,12 @@
 # Changelog
 
+## [v0.17.1](https://github.com/mackerelio/opentelemetry-collector-mackerel/compare/v0.17.0...v0.17.1) - 2026-12-02
+
+### Base opentelemetry-collector libraries updates
+- Update opentelemetry-collector upstream dependencies by @renovate[bot] in https://github.com/mackerelio/opentelemetry-collector-mackerel/pull/229
+### Other changes
+- Update module github.com/goreleaser/goreleaser/v2 to v2.20.3 by @renovate[bot] in https://github.com/mackerelio/opentelemetry-collector-mackerel/pull/228
+
 ## [v0.17.0](https://github.com/mackerelio/opentelemetry-collector-mackerel/compare/v0.16.1...v0.17.0) - 2026-11-24
 
 ### Base opentelemetry-collector libraries updates
