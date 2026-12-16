@@ -18,7 +18,7 @@ require (
 	go.opentelemetry.io/collector/exporter/xexporter v0.166.0
 	go.opentelemetry.io/collector/pdata v1.72.0
 	go.uber.org/goleak v1.3.0
-	google.golang.org/grpc v1.85.0
+	google.golang.org/grpc v1.86.0
 )
 
 require (
