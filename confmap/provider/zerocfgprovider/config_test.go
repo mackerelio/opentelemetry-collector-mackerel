@@ -63,4 +63,17 @@ func TestConfigGenerator_Generate(t *testing.T) {
 		require.NoError(t, err)
 		assert.YAMLEq(t, string(wantYAMLCfg), string(gotYAMLCfg))
 	})
+
+	t.Run("with OTELCOL_MACKEREL_SPAN_METRICS=true and OTELCOL_MACKEREL_SAMPLING_PERCENTAGE env", func(t *testing.T) {
+		t.Setenv("OTELCOL_MACKEREL_SPAN_METRICS", "true")
+		t.Setenv("OTELCOL_MACKEREL_SAMPLING_PERCENTAGE", "12.33")
+		g := newConfigGenerator()
+		rawCfg, err := g.Generate()
+		require.NoError(t, err)
+		gotYAMLCfg, err := yaml.Marshal(rawCfg)
+		require.NoError(t, err)
+		wantYAMLCfg, err := os.ReadFile("./testdata/04_with_otelcol_span_metrics_and_sampling_config.yaml")
+		require.NoError(t, err)
+		assert.YAMLEq(t, string(wantYAMLCfg), string(gotYAMLCfg))
+	})
 }
