@@ -15,7 +15,6 @@ processors:
     traces:
       span:
         - 'kind != SPAN_KIND_SERVER'
-  batch:
 connectors:
   span_metrics:
     aggregation_temporality: AGGREGATION_TEMPORALITY_DELTA
@@ -32,15 +31,10 @@ connectors:
       - span.kind
 exporters:
   mackerel_otlp:
-  otlp/mackerel:
-    endpoint: otlp.mackerelio.com:4317
-    compression: gzip
-    headers:
-      Mackerel-Api-Key: ${env:MACKEREL_APIKEY}
 service:
   pipelines:
     metrics:
-      receivers: [otlp]
+      receivers: [otlp, span_metrics]
       processors: [resource_detection]
       exporters: [mackerel_otlp]
     traces:
@@ -55,7 +49,3 @@ service:
       receivers: [otlp]
       processors: [filter/span_metrics]
       exporters: [span_metrics]
-    metrics/span_metrics:
-      receivers: [span_metrics]
-      processors: [batch]
-      exporters: [otlp/mackerel]

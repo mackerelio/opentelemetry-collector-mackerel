@@ -11,17 +11,21 @@ type configGenerator struct {
 	*cfgEnvs
 	receivers                   map[string]any
 	processors                  map[string]any
+	connectors                  map[string]any
+	exporters                   map[string]any
+	additionalPipelines         map[string]any
 	metricsPipelineReceiverIDs  []string
 	metricsPipelineProcessorIDs *processorIDs
 	tracesPipelineReceiverIDs   []string
 	tracesPipelineProcessorIDs  *processorIDs
-	logsPipelineReceiverIDs   []string
-	logsPipelineProcessorIDs  *processorIDs
+	logsPipelineReceiverIDs     []string
+	logsPipelineProcessorIDs    *processorIDs
 }
 
 type cfgEnvs struct {
 	Host               string   `env:"OTELCOL_MACKEREL_HOST" envDefault:"localhost"`
 	SamplingPercentage *float64 `env:"OTELCOL_MACKEREL_SAMPLING_PERCENTAGE"`
+	EnableSpanMetrics  bool     `env:"OTELCOL_MACKEREL_SPAN_METRICS" envDefault:"false"`
 }
 
 func newConfigGenerator() *configGenerator {
@@ -29,12 +33,15 @@ func newConfigGenerator() *configGenerator {
 		cfgEnvs:                     nil,
 		receivers:                   map[string]any{},
 		processors:                  map[string]any{},
+		connectors:                  map[string]any{},
+		exporters:                   map[string]any{},
+		additionalPipelines:         map[string]any{},
 		metricsPipelineReceiverIDs:  []string{},
 		metricsPipelineProcessorIDs: &processorIDs{},
 		tracesPipelineReceiverIDs:   []string{},
 		tracesPipelineProcessorIDs:  &processorIDs{},
-		logsPipelineReceiverIDs:   []string{},
-		logsPipelineProcessorIDs:  &processorIDs{},
+		logsPipelineReceiverIDs:     []string{},
+		logsPipelineProcessorIDs:    &processorIDs{},
 	}
 }
 
@@ -45,37 +52,48 @@ func (g *configGenerator) Generate() (map[string]any, error) {
 	}
 	g.cfgEnvs = &envs
 
+	g.exporters["mackerel_otlp"] = nil
+
 	g.addOTLPReceiver()
 	g.addResourceDetectionProcessor()
 	if g.SamplingPercentage != nil {
 		g.addProbabilisticSamplingProcessor()
 	}
+	if g.EnableSpanMetrics {
+		g.addSpanMetricsConnector()
+	}
+
+	pipelines := map[string]any{
+		"metrics": map[string]any{
+			"receivers":  g.metricsPipelineReceiverIDs,
+			"processors": g.metricsPipelineProcessorIDs.GeneratePipeline(),
+			"exporters":  []string{"mackerel_otlp"},
+		},
+		"traces": map[string]any{
+			"receivers":  g.tracesPipelineReceiverIDs,
+			"processors": g.tracesPipelineProcessorIDs.GeneratePipeline(),
+			"exporters":  []string{"mackerel_otlp"},
+		},
+		"logs": map[string]any{
+			"receivers":  g.logsPipelineReceiverIDs,
+			"processors": g.logsPipelineProcessorIDs.GeneratePipeline(),
+			"exporters":  []string{"mackerel_otlp"},
+		},
+	}
+	for k, v := range g.additionalPipelines {
+		pipelines[k] = v
+	}
 
 	cfg := map[string]any{
 		"receivers":  g.receivers,
 		"processors": g.processors,
-		"exporters": map[string]any{
-			"mackerel_otlp": nil,
-		},
+		"exporters":  g.exporters,
 		"service": map[string]any{
-			"pipelines": map[string]any{
-				"metrics": map[string]any{
-					"receivers":  g.metricsPipelineReceiverIDs,
-					"processors": g.metricsPipelineProcessorIDs.GeneratePipeline(),
-					"exporters":  []string{"mackerel_otlp"},
-				},
-				"traces": map[string]any{
-					"receivers":  g.tracesPipelineReceiverIDs,
-					"processors": g.tracesPipelineProcessorIDs.GeneratePipeline(),
-					"exporters":  []string{"mackerel_otlp"},
-				},
-				"logs": map[string]any{
-					"receivers":  g.logsPipelineReceiverIDs,
-					"processors": g.logsPipelineProcessorIDs.GeneratePipeline(),
-					"exporters":  []string{"mackerel_otlp"},
-				},
-			},
+			"pipelines": pipelines,
 		},
+	}
+	if len(g.connectors) > 0 {
+		cfg["connectors"] = g.connectors
 	}
 	return cfg, nil
 }
@@ -117,6 +135,42 @@ func (g *configGenerator) addProbabilisticSamplingProcessor() {
 		"sampling_percentage": g.SamplingPercentage,
 	}
 	g.tracesPipelineProcessorIDs.samplingProcessorIDs = append(g.tracesPipelineProcessorIDs.samplingProcessorIDs, id)
+}
+
+func (g *configGenerator) addSpanMetricsConnector() {
+	g.connectors["span_metrics"] = map[string]any{
+		"aggregation_temporality":       "AGGREGATION_TEMPORALITY_DELTA",
+		"aggregation_cardinality_limit": 80,
+		"histogram": map[string]any{
+			"exponential": map[string]any{
+				"max_size": 160,
+			},
+		},
+		"dimensions": []map[string]any{
+			{"name": "http.route"},
+			{"name": "http.request.method"},
+		},
+		"exclude_dimensions": []string{
+			"collector.instance.id",
+			"span.name",
+			"span.kind",
+		},
+	}
+
+	g.processors["filter/span_metrics"] = map[string]any{
+		"error_mode": "ignore",
+		"traces": map[string]any{
+			"span": []string{"kind != SPAN_KIND_SERVER"},
+		},
+	}
+
+	g.metricsPipelineReceiverIDs = append(g.metricsPipelineReceiverIDs, "span_metrics")
+
+	g.additionalPipelines["traces/span_metrics"] = map[string]any{
+		"receivers":  []string{"otlp"},
+		"processors": []string{"filter/span_metrics"},
+		"exporters":  []string{"span_metrics"},
+	}
 }
 
 type processorIDs struct {
