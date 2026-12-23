@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.18.1](https://github.com/mackerelio/opentelemetry-collector-mackerel/compare/v0.18.0...v0.18.1) - 2026-12-21
+
+### Other changes
+- Update module go.opentelemetry.io/build-tools/multimod to v0.32.0 by @renovate[bot] in https://github.com/mackerelio/opentelemetry-collector-mackerel/pull/236
+- Update module google.golang.org/grpc to v1.86.0 by @renovate[bot] in https://github.com/mackerelio/opentelemetry-collector-mackerel/pull/234
+
 ## [v0.18.0](https://github.com/mackerelio/opentelemetry-collector-mackerel/compare/v0.17.0...v0.18.0) - 2026-12-09
 
 ### Base opentelemetry-collector libraries updates
