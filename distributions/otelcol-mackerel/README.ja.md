@@ -94,7 +94,67 @@ $ sudo systemctl status otelcol-mackerel.service  --no-pager --lines=0
 | -------------------------------------- | ------------------------------------------------------------------------- |
 | `OTELCOL_MACKEREL_HOST`                | OTLP レシーバーが受信する IP アドレスやホスト名 (デフォルト値: localhost) |
 | `OTELCOL_MACKEREL_SAMPLING_PERCENTAGE` | 指定したパーセンテージでトレースに確率的サンプリングを適用します          |
+| `OTELCOL_MACKEREL_SPAN_METRICS`        | スパンメトリックを有効化します（`true` を指定）                           |
 | `OTELCOL_MACKEREL_PREFER_IPV4`         | メトリック用gRPCエンドポイントをIPv4アドレスに名前解決します             |
+
+## コンフィグオーバーレイ
+
+追加の `--config` フラグを渡すことでデフォルト設定を拡張できます。コレクターは複数ソースの設定をマージします。`processors:` のようなキーと値のペアはキーごとに個別に統合されますが、`[a, b]` のようなリストは統合されず、後に指定した設定の値で丸ごと置き換わります。これにより、フルの設定ファイルを書かずにプロセッサーの追加やパイプラインの変更ができます。
+
+```console
+$ MACKEREL_APIKEY=xxxx \
+  OTELCOL_MACKEREL_SPAN_METRICS=true \
+  otelcol-mackerel --config=mackerel:default --config=overlay.yaml
+```
+
+### ベース設定のプロセッサー一覧
+
+オーバーレイを書く際には、`mackerel:default` が各パイプラインの `processors` リストに何を設定するかを把握しておく必要があります。リストは統合されず丸ごと置き換わるためです。オーバーレイで `processors` を上書きする際にはベースのプロセッサーも再記述してください。
+
+| 条件                                          | パイプライン            | `processors`                                  |
+| --------------------------------------------- | ----------------------- | --------------------------------------------- |
+| (常時)                                        | `metrics`               | `[resource_detection]`                        |
+| (常時)                                        | `traces`                | `[resource_detection]`                        |
+| (常時)                                        | `logs`                  | `[resource_detection]`                        |
+| `OTELCOL_MACKEREL_SAMPLING_PERCENTAGE` を設定 | `traces`                | `[probabilistic_sampler, resource_detection]` |
+| `OTELCOL_MACKEREL_SPAN_METRICS=true`          | `traces/span_metrics`   | `[filter/span_metrics]`                       |
+| `OTELCOL_MACKEREL_SPAN_METRICS=true`          | `metrics/span_metrics`  | `[resource_detection]`                        |
+
+> [!NOTE]
+> このリストは互換性の約束です。将来のバージョンでベース設定にデフォルトプロセッサーが追加された場合は、破壊的変更として変更履歴に記載されます。
+
+### 例：テールサンプリングのオーバーレイ
+
+よくあるユースケースとして、デフォルトの確率的サンプラーをテールサンプリング（エラー 100%、その他 1%）に置き換えることがあります。`OTELCOL_MACKEREL_SPAN_METRICS=true` と組み合わせると、スパンメトリックはテールサンプリングの決定前に全スパンに対して集計されるため、サンプリング率に関わらずメトリックの精度が保たれます。
+
+```yaml
+# overlay.yaml
+processors:
+  tail_sampling:
+    decision_wait: 10s
+    num_traces: 10000
+    policies:
+      - name: errors
+        type: status_code
+        status_code:
+          status_codes: [ERROR]
+      - name: low-rate
+        type: probabilistic
+        probabilistic:
+          sampling_percentage: 1
+
+service:
+  pipelines:
+    traces:
+      # リストは置き換わるため、ベース設定の resource_detection も再記述が必要
+      processors: [tail_sampling, resource_detection]
+```
+
+```console
+$ MACKEREL_APIKEY=xxxx \
+  OTELCOL_MACKEREL_SPAN_METRICS=true \
+  otelcol-mackerel --config=mackerel:default --config=overlay.yaml
+```
 
 ## 高度な使い方
 

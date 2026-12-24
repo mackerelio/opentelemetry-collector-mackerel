@@ -1,0 +1,55 @@
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: localhost:4317
+      http:
+        endpoint: localhost:4318
+processors:
+  resource_detection:
+    detectors: [env, system]
+    system:
+      hostname_sources: [os]
+  filter/span_metrics:
+    error_mode: ignore
+    traces:
+      span:
+        - 'kind != SPAN_KIND_SERVER'
+connectors:
+  span_metrics:
+    aggregation_temporality: AGGREGATION_TEMPORALITY_DELTA
+    aggregation_cardinality_limit: 80
+    histogram:
+      exponential:
+        max_size: 160
+    dimensions:
+      - name: http.route
+      - name: http.request.method
+    exclude_dimensions:
+      - collector.instance.id
+      - span.name
+      - span.kind
+exporters:
+  mackerel_otlp:
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [resource_detection]
+      exporters: [mackerel_otlp]
+    traces:
+      receivers: [otlp]
+      processors: [resource_detection]
+      exporters: [mackerel_otlp]
+    logs:
+      receivers: [otlp]
+      processors: [resource_detection]
+      exporters: [mackerel_otlp]
+    traces/span_metrics:
+      receivers: [otlp]
+      processors: [filter/span_metrics]
+      exporters: [span_metrics]
+    metrics/span_metrics:
+      receivers: [span_metrics]
+      processors: [resource_detection]
+      exporters: [mackerel_otlp]

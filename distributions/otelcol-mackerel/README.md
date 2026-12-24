@@ -94,7 +94,67 @@ You can modify the config from the default by setting additional environment var
 | -------------------------------------- | --------------------------------------------------------------- |
 | `OTELCOL_MACKEREL_HOST`                | bind address or hostname for OTLP receiver (default: localhost) |
 | `OTELCOL_MACKEREL_SAMPLING_PERCENTAGE` | apply probabilistic sampling to the traces at this rate         |
+| `OTELCOL_MACKEREL_SPAN_METRICS`        | set to `true` to enable span metrics (counts per route/method)  |
 | `OTELCOL_MACKEREL_PREFER_IPV4`         | resolve the metrics gRPC endpoint to an IPv4 address            |
+
+## Config Overlay
+
+You can extend the default configuration by passing an additional `--config` flag. The OTel collector merges configs from multiple sources: key-value pairs like `processors:` are merged key by key, but lists like `[a, b]` are not combined — the later config's value replaces the earlier one entirely. This lets you add processors or change pipeline settings without writing a full config file.
+
+```console
+$ MACKEREL_APIKEY=xxxx \
+  OTELCOL_MACKEREL_SPAN_METRICS=true \
+  otelcol-mackerel --config=mackerel:default --config=overlay.yaml
+```
+
+### Base pipeline processors
+
+When writing an overlay, you need to know what the base config (`mackerel:default`) puts into each pipeline's `processors` list, because lists are replaced — not combined. The table below shows the base processors per pipeline and env var combination. Re-list these when you override `processors` in an overlay.
+
+| Condition                                     | Pipeline              | `processors`                                  |
+| --------------------------------------------- | --------------------- | --------------------------------------------- |
+| (always)                                      | `metrics`             | `[resource_detection]`                        |
+| (always)                                      | `traces`              | `[resource_detection]`                        |
+| (always)                                      | `logs`                | `[resource_detection]`                        |
+| `OTELCOL_MACKEREL_SAMPLING_PERCENTAGE` is set | `traces`              | `[probabilistic_sampler, resource_detection]` |
+| `OTELCOL_MACKEREL_SPAN_METRICS=true`          | `traces/span_metrics` | `[filter/span_metrics]`                       |
+| `OTELCOL_MACKEREL_SPAN_METRICS=true`          | `metrics/span_metrics`| `[resource_detection]`                        |
+
+> [!NOTE]
+> This list is a compatibility contract. If new default processors are added to the base config in a future version, it will be treated as a breaking change and noted in the changelog.
+
+### Example: tail sampling overlay
+
+A common use case is replacing the default probabilistic sampler with tail sampling (100% errors, 1% others). With `OTELCOL_MACKEREL_SPAN_METRICS=true`, span metrics are counted on all spans before the tail sampling decision, so metric accuracy is unaffected by the sampling rate.
+
+```yaml
+# overlay.yaml
+processors:
+  tail_sampling:
+    decision_wait: 10s
+    num_traces: 10000
+    policies:
+      - name: errors
+        type: status_code
+        status_code:
+          status_codes: [ERROR]
+      - name: low-rate
+        type: probabilistic
+        probabilistic:
+          sampling_percentage: 1
+
+service:
+  pipelines:
+    traces:
+      # Lists are replaced — resource_detection must be re-listed from the base config.
+      processors: [tail_sampling, resource_detection]
+```
+
+```console
+$ MACKEREL_APIKEY=xxxx \
+  OTELCOL_MACKEREL_SPAN_METRICS=true \
+  otelcol-mackerel --config=mackerel:default --config=overlay.yaml
+```
 
 ## Advanced Usage
 
