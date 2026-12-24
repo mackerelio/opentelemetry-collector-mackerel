@@ -164,12 +164,16 @@ func (g *configGenerator) addSpanMetricsConnector() {
 		},
 	}
 
-	g.metricsPipelineReceiverIDs = append(g.metricsPipelineReceiverIDs, "span_metrics")
-
 	g.additionalPipelines["traces/span_metrics"] = map[string]any{
 		"receivers":  []string{"otlp"},
 		"processors": []string{"filter/span_metrics"},
 		"exporters":  []string{"span_metrics"},
+	}
+
+	g.additionalPipelines["metrics/span_metrics"] = map[string]any{
+		"receivers":  []string{"span_metrics"},
+		"processors": g.metricsPipelineProcessorIDs.GeneratePipeline(),
+		"exporters":  []string{"mackerel_otlp"},
 	}
 }
 

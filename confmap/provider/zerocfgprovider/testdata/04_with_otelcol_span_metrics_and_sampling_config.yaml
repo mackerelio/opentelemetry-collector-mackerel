@@ -36,7 +36,7 @@ exporters:
 service:
   pipelines:
     metrics:
-      receivers: [otlp, span_metrics]
+      receivers: [otlp]
       processors: [resource_detection]
       exporters: [mackerel_otlp]
     traces:
@@ -51,3 +51,7 @@ service:
       receivers: [otlp]
       processors: [filter/span_metrics]
       exporters: [span_metrics]
+    metrics/span_metrics:
+      receivers: [span_metrics]
+      processors: [resource_detection]
+      exporters: [mackerel_otlp]

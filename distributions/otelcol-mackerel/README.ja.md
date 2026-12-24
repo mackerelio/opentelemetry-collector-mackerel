@@ -99,7 +99,7 @@ $ sudo systemctl status otelcol-mackerel.service  --no-pager --lines=0
 
 ## コンフィグオーバーレイ
 
-追加の `--config` フラグを渡すことでデフォルト設定を拡張できます。コレクターは複数ソースの設定をマージします。マップはディープマージ、スライスは後勝ち（置換）です。これにより、フルの設定ファイルを書かずにプロセッサーの追加やパイプラインの変更ができます。
+追加の `--config` フラグを渡すことでデフォルト設定を拡張できます。コレクターは複数ソースの設定をマージします。`processors:` のようなキーと値のペアはキーごとに個別に統合されますが、`[a, b]` のようなリストは統合されず、後に指定した設定の値で丸ごと置き換わります。これにより、フルの設定ファイルを書かずにプロセッサーの追加やパイプラインの変更ができます。
 
 ```console
 $ MACKEREL_APIKEY=xxxx \
@@ -109,14 +109,16 @@ $ MACKEREL_APIKEY=xxxx \
 
 ### ベース設定のプロセッサー一覧
 
-オーバーレイを書く際には、`mackerel:default` が各パイプラインの `processors` リストに何を設定するかを把握しておく必要があります。スライスはマージではなく置換になるためです。オーバーレイで `processors` を上書く際にはベースのプロセッサーも再記述してください。
+オーバーレイを書く際には、`mackerel:default` が各パイプラインの `processors` リストに何を設定するかを把握しておく必要があります。リストは統合されず丸ごと置き換わるためです。オーバーレイで `processors` を上書きする際にはベースのプロセッサーも再記述してください。
 
-| 条件                                          | パイプライン | `processors`                                  |
-| --------------------------------------------- | ------------ | --------------------------------------------- |
-| (常時)                                        | `metrics`    | `[resource_detection]`                        |
-| (常時)                                        | `traces`     | `[resource_detection]`                        |
-| (常時)                                        | `logs`       | `[resource_detection]`                        |
-| `OTELCOL_MACKEREL_SAMPLING_PERCENTAGE` を設定 | `traces`     | `[probabilistic_sampler, resource_detection]` |
+| 条件                                          | パイプライン            | `processors`                                  |
+| --------------------------------------------- | ----------------------- | --------------------------------------------- |
+| (常時)                                        | `metrics`               | `[resource_detection]`                        |
+| (常時)                                        | `traces`                | `[resource_detection]`                        |
+| (常時)                                        | `logs`                  | `[resource_detection]`                        |
+| `OTELCOL_MACKEREL_SAMPLING_PERCENTAGE` を設定 | `traces`                | `[probabilistic_sampler, resource_detection]` |
+| `OTELCOL_MACKEREL_SPAN_METRICS=true`          | `traces/span_metrics`   | `[filter/span_metrics]`                       |
+| `OTELCOL_MACKEREL_SPAN_METRICS=true`          | `metrics/span_metrics`  | `[resource_detection]`                        |
 
 > [!NOTE]
 > このリストは互換性の約束です。将来のバージョンでベース設定にデフォルトプロセッサーが追加された場合は、破壊的変更として変更履歴に記載されます。
@@ -144,7 +146,7 @@ processors:
 service:
   pipelines:
     traces:
-      # スライスは置換のため、ベース設定の resource_detection も再記述が必要
+      # リストは置き換わるため、ベース設定の resource_detection も再記述が必要
       processors: [tail_sampling, resource_detection]
 ```
 
