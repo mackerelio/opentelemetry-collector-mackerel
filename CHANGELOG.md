@@ -1,5 +1,16 @@
 # Changelog
 
+## [v0.18.2](https://github.com/mackerelio/opentelemetry-collector-mackerel/compare/v0.18.1...v0.18.2) - 2026-12-29
+
+### Other changes
+- Add OTELCOL_MACKEREL_SPAN_METRICS env var and config overlay examples for tail sampling by @kmuto in https://github.com/mackerelio/opentelemetry-collector-mackerel/pull/239
+- Update module github.com/mfridman/tparse to v0.20.0 by @renovate[bot] in https://github.com/mackerelio/opentelemetry-collector-mackerel/pull/231
+- Update module github.com/goreleaser/goreleaser/v2 to v2.20.6 by @renovate[bot] in https://github.com/mackerelio/opentelemetry-collector-mackerel/pull/233
+- Update go module directive to v1.27.5 by @renovate[bot] in https://github.com/mackerelio/opentelemetry-collector-mackerel/pull/232
+- Update Songmu/tagpr action to v1.22.1 by @renovate[bot] in https://github.com/mackerelio/opentelemetry-collector-mackerel/pull/243
+- Update module github.com/goreleaser/goreleaser/v2 to v2.20.7 by @renovate[bot] in https://github.com/mackerelio/opentelemetry-collector-mackerel/pull/241
+- Update golangci/golangci-lint-action action to v10 by @renovate[bot] in https://github.com/mackerelio/opentelemetry-collector-mackerel/pull/245
+
 ## [v0.18.1](https://github.com/mackerelio/opentelemetry-collector-mackerel/compare/v0.18.0...v0.18.1) - 2026-12-21
 
 ### Other changes
