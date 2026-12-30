@@ -310,7 +310,7 @@ require (
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
 	go.opentelemetry.io/build-tools v0.32.0 // indirect
 	go.opentelemetry.io/build-tools/multimod v0.32.0 // indirect
-	go.opentelemetry.io/collector/cmd/builder v0.166.0 // indirect
+	go.opentelemetry.io/collector/cmd/builder v0.167.0 // indirect
 	go.opentelemetry.io/contrib/detectors/gcp v1.47.0 // indirect
 	go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc v0.72.0 // indirect
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.73.0 // indirect
