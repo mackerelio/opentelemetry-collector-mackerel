@@ -45,3 +45,57 @@ jobs:
           GORELEASER_CURRENT_TAG: ${{ github.ref_name }}
           GORELEASER_PREVIOUS_TAG: ${{ steps.prev-version-tag.outputs.PREVIOUS_TAG }}
           GITHUB_TOKEN: ${{ github.token }}
+
+  build-windows:
+    # Windows binary, zip and MSI are built natively on Windows (see
+    # distributions/otelcol-mackerel/windows/README.md), then attached to the
+    # same GitHub Release the GoReleaser job uploads to.
+    needs: release-otelcol-mackerel
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - id: version
+        name: Determine version (strip leading v)
+        shell: pwsh
+        run: echo "version=$($env:GITHUB_REF_NAME.TrimStart('v'))" >> $env:GITHUB_OUTPUT
+      - name: Install WiX Toolset v5
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          "$env:USERPROFILE\.dotnet\tools" | Out-File -FilePath $env:GITHUB_PATH -Append
+      - name: Build binary, zip and MSI
+        shell: cmd
+        working-directory: distributions/otelcol-mackerel/windows
+        run: call build.bat ${{ steps.version.outputs.version }}
+      # Signing is wired up but disabled for now. Uncomment and provide the
+      # secrets to sign the MSI with Azure Trusted Signing.
+      # - name: Sign MSI (Azure Trusted Signing)
+      #   uses: azure/trusted-signing-action@v2
+      #   with:
+      #     azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+      #     azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+      #     azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+      #     endpoint: ${{ secrets.AZURE_ENDPOINT }}
+      #     trusted-signing-account-name: ${{ secrets.AZURE_CODE_SIGNING_NAME }}
+      #     certificate-profile-name: ${{ secrets.AZURE_CERT_PROFILE_NAME }}
+      #     files-folder: ${{ github.workspace }}\distributions\otelcol-mackerel\windows\build
+      #     files-folder-filter: msi
+      #     file-digest: SHA256
+      #     timestamp-rfc3161: http://timestamp.acs.microsoft.com
+      #     timestamp-digest: SHA256
+      - name: Attach artifacts to the GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ver = "${{ steps.version.outputs.version }}"
+          $dir = "distributions/otelcol-mackerel/windows/build"
+          gh release upload $env:GITHUB_REF_NAME `
+            "$dir/otelcol-mackerel-x64-${ver}.msi" `
+            "$dir/otelcol-mackerel_${ver}_windows_amd64.zip" `
+            --clobber

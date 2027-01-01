@@ -1,0 +1,4 @@
+# Build artifacts produced by build.bat
+/build/
+*.wixobj
+*.wixpdb

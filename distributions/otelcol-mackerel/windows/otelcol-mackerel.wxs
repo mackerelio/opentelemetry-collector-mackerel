@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  WiX v5 installer source for the Mackerel OpenTelemetry Collector (x64).
+  Built with the `wix` CLI (see build.bat). The v4 schema namespace below is
+  shared by WiX v4 and v5.
+
+  The otelcol-mackerel binary implements the Windows Service Control Manager
+  protocol itself (the OCB-generated main_windows.go calls otelcol.NewSvcHandler),
+  so the installer registers otelcol-mackerel.exe directly as a Windows service.
+
+  The service runs otelcol-mackerel.exe with the argument "mackerel:default",
+  which uses the bundled zero-config provider. That config relies on the
+  MACKEREL_APIKEY environment variable, which we deliver to the service process
+  via its per-service Environment value (REG_MULTI_SZ under
+  HKLM\SYSTEM\CurrentControlSet\Services\otelcol-mackerel). The SCM reads this
+  value and injects it into the service process at start time.
+
+  The product version is passed in via the preprocessor variable $(var.Version)
+  (wix build -d Version=...).
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+
+  <Package Name="Mackerel OpenTelemetry Collector"
+           Manufacturer="Hatena"
+           Version="$(var.Version)"
+           UpgradeCode="B7A6C3E2-1F4D-4E9A-9C2B-8D5F6A1E3C70"
+           Language="1033"
+           Scope="perMachine">
+
+    <!-- Block installing an older version over a newer one. -->
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <!-- Product icon and Add/Remove Programs metadata. -->
+    <Icon Id="ProductIcon" SourceFile="mackerel.ico" />
+    <Property Id="ARPPRODUCTICON" Value="ProductIcon" />
+    <Property Id="ARPHELPLINK" Value="https://mackerel.io/" />
+    <Property Id="ARPURLINFOABOUT" Value="https://mackerel.io/" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <!-- The Mackerel API key. On reinstall/upgrade it is pre-filled from the
+         persisted copy written under HKLM\SOFTWARE\Mackerel so the user does not
+         have to re-enter it (and silent upgrades keep working). -->
+    <Property Id="APIKEY" Secure="yes" Hidden="yes">
+      <RegistrySearch Id="ApiKeySearch"
+                      Root="HKLM"
+                      Key="SOFTWARE\Mackerel\otelcol-mackerel"
+                      Name="ApiKey"
+                      Type="raw"
+                      Bitness="always64" />
+    </Property>
+
+    <!-- Installer banner (493x58) with the Mackerel logo; overrides the default
+         WixUI_Bmp_Banner used by both the stock dialogs and ApiKeyDlg. -->
+    <WixVariable Id="WixUIBannerBmp" Value="banner.bmp" />
+
+    <!-- Service command line. Defaults to the zero-config provider but can be
+         overridden at install time, e.g. msiexec /i ... COLLECTOR_SVC_ARGS="...". -->
+    <Property Id="COLLECTOR_SVC_ARGS" Secure="yes" />
+    <SetProperty Id="COLLECTOR_SVC_ARGS"
+                 Value="--config &quot;mackerel:default&quot;"
+                 Before="InstallServices"
+                 Sequence="execute"
+                 Condition="NOT COLLECTOR_SVC_ARGS" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="MackerelDir" Name="Mackerel">
+        <Directory Id="INSTALLFOLDER" Name="otelcol-mackerel">
+
+          <!-- Main binary, registered as an auto-start Windows service. -->
+          <Component Id="CollectorExe" Bitness="always64">
+            <File Id="otelcol_mackerel.exe"
+                  Name="otelcol-mackerel.exe"
+                  Source="build\otelcol-mackerel.exe"
+                  KeyPath="yes" />
+
+            <ServiceInstall Id="CollectorService"
+                            Type="ownProcess"
+                            Name="otelcol-mackerel"
+                            DisplayName="Mackerel OpenTelemetry Collector"
+                            Description="Collects telemetry and sends it to https://mackerel.io"
+                            Start="auto"
+                            Account="LocalSystem"
+                            ErrorControl="normal"
+                            Vital="yes"
+                            Interactive="no"
+                            Arguments="[COLLECTOR_SVC_ARGS]">
+              <ServiceDependency Id="Tcpip" />
+            </ServiceInstall>
+
+            <ServiceControl Id="CollectorServiceControl"
+                            Name="otelcol-mackerel"
+                            Start="install"
+                            Stop="both"
+                            Remove="uninstall"
+                            Wait="yes" />
+
+            <!-- Register the Windows event log source so service output can be
+                 surfaced in the Application log. -->
+            <RegistryKey Root="HKLM"
+                         Key="SYSTEM\CurrentControlSet\Services\EventLog\Application\otelcol-mackerel"
+                         ForceDeleteOnUninstall="yes">
+              <RegistryValue Type="expandable"
+                             Name="EventMessageFile"
+                             Value="%SystemRoot%\System32\EventCreate.exe" />
+            </RegistryKey>
+          </Component>
+
+          <!-- API key delivery:
+               1. Persisted copy under HKLM\SOFTWARE\Mackerel (KeyPath) for the
+                  RegistrySearch pre-fill above.
+               2. The per-service Environment value the SCM injects at start. -->
+          <Component Id="ServiceEnvironment" Bitness="always64">
+            <!-- Persisted copy for the RegistrySearch pre-fill. ForceDeleteOnUninstall
+                 removes the whole otelcol-mackerel key on uninstall so no empty key is
+                 left behind (the shared parent SOFTWARE\Mackerel is left alone). -->
+            <RegistryKey Root="HKLM" Key="SOFTWARE\Mackerel\otelcol-mackerel"
+                         ForceDeleteOnUninstall="yes">
+              <RegistryValue Name="ApiKey" Type="string" Value="[APIKEY]" KeyPath="yes" />
+            </RegistryKey>
+
+            <!-- Per-service Environment value the SCM injects into the service at start. -->
+            <RegistryValue Root="HKLM"
+                           Key="SYSTEM\CurrentControlSet\Services\otelcol-mackerel"
+                           Name="Environment"
+                           Type="multiString"
+                           Value="MACKEREL_APIKEY=[APIKEY]"
+                           Action="write" />
+          </Component>
+
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="Complete" Title="Mackerel OpenTelemetry Collector" Level="1">
+      <ComponentRef Id="CollectorExe" />
+      <ComponentRef Id="ServiceEnvironment" />
+    </Feature>
+
+    <!-- Custom UI flow with no license/EULA screen:
+         WelcomeDlg -> ApiKeyDlg -> VerifyReadyDlg -> install.
+         Standard dialogs and styles come from the WiX UI extension (WixUI_Common). -->
+    <UI>
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="PrepareDlg" />
+      <DialogRef Id="ProgressDlg" />
+      <DialogRef Id="ResumeDlg" />
+      <DialogRef Id="UserExit" />
+      <DialogRef Id="WelcomeDlg" />
+      <DialogRef Id="VerifyReadyDlg" />
+
+      <Dialog Id="ApiKeyDlg" Width="370" Height="270" Title="[ProductName] Setup">
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="WixUI_Bmp_Banner" />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="340" Height="15" Transparent="yes" NoPrefix="yes"
+                 Text="{\WixUI_Font_Title}Mackerel API Key" />
+        <Control Id="Description" Type="Text" X="25" Y="23" Width="340" Height="15" Transparent="yes" NoPrefix="yes"
+                 Text="Enter your Mackerel API key to authorize the collector." />
+
+        <Control Id="Note" Type="Text" X="25" Y="58" Width="320" Height="24" NoPrefix="yes"
+                 Text="A write-enabled API key is required. You can find it at:" />
+        <Control Id="Url" Type="Text" X="25" Y="82" Width="320" Height="12" NoPrefix="yes"
+                 Text="https://mackerel.io/my" />
+
+        <Control Id="ApiKeyLabel" Type="Text" X="25" Y="104" Width="80" Height="12" NoPrefix="yes"
+                 Text="API Key:" />
+        <Control Id="ApiKeyEdit" Type="Edit" X="25" Y="116" Width="320" Height="18" Property="APIKEY" Password="yes" />
+        <Control Id="Hint" Type="Text" X="25" Y="144" Width="320" Height="44" NoPrefix="yes"
+                 Text="You can leave this blank and set MACKEREL_APIKEY later in the service's Environment registry value, then restart the service." />
+
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="Back">
+          <Publish Event="NewDialog" Value="WelcomeDlg" />
+        </Control>
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="Next">
+          <Publish Event="NewDialog" Value="VerifyReadyDlg" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+      </Dialog>
+
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="ApiKeyDlg" Condition="NOT Installed" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Condition="Installed" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="ApiKeyDlg" Condition="NOT Installed" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Condition="Installed" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999" />
+    </UI>
+    <UIRef Id="WixUI_Common" />
+
+  </Package>
+</Wix>
